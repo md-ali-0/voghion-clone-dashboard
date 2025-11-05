@@ -1,0 +1,47 @@
+name: Frontend
+
+on:
+  push:
+    branches: ["main"]
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+      # 1) Checkout latest code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2) Install dependencies
+      - name: Install dependencies
+        run: pnpm install
+
+      # 3) Build safely in a temp directory
+      - name: Build project safely
+        run: |
+          echo "Starting safe build..."
+          rm -rf .next_temp
+          NEXT_PUBLIC_ENV=production pnpm build && mv .next .next_temp
+
+      # 4) Only swap if build succeeded
+      - name: Swap build
+        run: |
+          if [ -d ".next_temp" ]; then
+            echo "✅ Build successful. Deploying new version..."
+            rm -rf .next
+            mv .next_temp .next
+          else
+            echo "❌ Build failed. Keeping old version..."
+          fi
+
+      # 5) Restart or Start PM2
+      - name: Restart frontend with PM2
+        run: |
+          if pm2 list | grep -q "frontend"; then
+            echo "🔄 Restarting frontend..."
+            pm2 restart frontend
+          else
+            echo "🚀 Starting frontend..."
+            pm2 start npm --name "frontend" -- start
+          fi
